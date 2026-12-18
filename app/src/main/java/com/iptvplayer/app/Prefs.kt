@@ -6,6 +6,9 @@ import android.content.Context
 object Prefs {
     private const val FILE = "oztv"
 
+    /** Serveur Xtream pre-rempli (DNS fourni par le panneau MEGA OTT). */
+    const val DEFAULT_HOST = "http://njwsekvz.otlza.com"
+
     const val TYPE_XTREAM = "xtream"
     const val TYPE_M3U = "m3u"
 
