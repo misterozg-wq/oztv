@@ -27,6 +27,7 @@ class LoginActivity : AppCompatActivity() {
         val xtreamBox = findViewById<View>(R.id.boxXtream)
         val m3uBox = findViewById<View>(R.id.boxM3u)
         val host = findViewById<EditText>(R.id.etHost)
+        if (host.text.isBlank()) host.setText(Prefs.DEFAULT_HOST)
         val user = findViewById<EditText>(R.id.etUser)
         val pass = findViewById<EditText>(R.id.etPass)
         val m3u = findViewById<EditText>(R.id.etM3u)
