@@ -14,6 +14,10 @@ import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -44,6 +48,8 @@ class PlayerActivity : AppCompatActivity() {
     private var volLevel = 0f
     private var brightness = 0.5f
 
+    private var candidates: List<String> = emptyList()
+    private var candidateIndex = 0
     private var gestureMode = 0 // 0 aucun, 1 luminosité, 2 volume
     private lateinit var detector: GestureDetector
 
@@ -70,7 +76,16 @@ class PlayerActivity : AppCompatActivity() {
         volLevel = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
         brightness = window.attributes.screenBrightness.let { if (it < 0f) 0.5f else it }
 
-        val exo = ExoPlayer.Builder(this).build()
+        // DataSource avec User-Agent navigateur, redirections (y compris http<->https) et timeouts.
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 13; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(20000)
+        val dataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
+        val exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .build()
         player = exo
         view.player = exo
         view.useController = false
@@ -78,8 +93,19 @@ class PlayerActivity : AppCompatActivity() {
 
         exo.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                // Nouvel essai avec un autre format d'URL (ts / m3u8 / sans prefixe) avant d'abandonner.
+                if (candidateIndex + 1 < candidates.size) {
+                    candidateIndex++
+                    playUrl(candidates[candidateIndex])
+                    return
+                }
+                val c = error.cause
+                val detail = when (c) {
+                    is HttpDataSource.InvalidResponseCodeException -> "HTTP ${c.responseCode}"
+                    else -> c?.message ?: error.errorCodeName
+                }
                 Toast.makeText(this@PlayerActivity,
-                    "Lecture impossible : ${error.errorCodeName}", Toast.LENGTH_LONG).show()
+                    "Lecture impossible : ${error.errorCodeName} ($detail)", Toast.LENGTH_LONG).show()
             }
         })
 
@@ -162,13 +188,19 @@ class PlayerActivity : AppCompatActivity() {
     private fun playCurrent() {
         val item = Playlist.current() ?: return
         val url = item.streamUrl ?: return
+        candidates = listOf(url) + item.altUrls
+        candidateIndex = 0
+        playUrl(url)
+        tvChannel.text = item.name
+        showControls()
+    }
+
+    private fun playUrl(url: String) {
         player?.apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             prepare()
             playWhenReady = true
         }
-        tvChannel.text = item.name
-        showControls()
     }
 
     private fun next() { Playlist.index = (Playlist.index + 1) % Playlist.items.size; playCurrent() }
