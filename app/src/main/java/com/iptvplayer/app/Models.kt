@@ -19,7 +19,9 @@ data class Item(
     val categoryId: String?,
     val streamUrl: String? = null,
     val seriesId: String? = null,
-    val containerExt: String? = null
+    val containerExt: String? = null,
+    /** URLs de secours (autres formats Xtream) essayees si la premiere echoue. */
+    val altUrls: List<String> = emptyList()
 )
 
 /** Un épisode d'une série. */
