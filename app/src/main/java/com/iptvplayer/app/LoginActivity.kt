@@ -76,7 +76,10 @@ class LoginActivity : AppCompatActivity() {
         progress.visibility = View.VISIBLE
         btn.isEnabled = false
         lifecycleScope.launch {
-            val err = withContext(Dispatchers.IO) { XtreamApi(this@LoginActivity).login() }
+            val err = withContext(Dispatchers.IO) {
+                DnsResolver.refreshHost(this@LoginActivity)
+                XtreamApi(this@LoginActivity).login()
+            }
             progress.visibility = View.GONE
             btn.isEnabled = true
             if (err == null) goMain() else {
