@@ -1,0 +1,36 @@
+name: Sync DNS
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/sync_dns.py"
+      - ".github/workflows/dns-sync.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mettre a jour dns.json depuis l'API MEGA OTT
+        env:
+          MEGAOTT_TOKEN: ${{ secrets.MEGAOTT_TOKEN }}
+        run: python3 tools/sync_dns.py
+
+      - name: Publier si change
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dns.json
+          if git diff --cached --quiet; then
+            echo "dns.json inchange"
+          else
+            git commit -m "dns: mise a jour automatique [skip ci]"
+            git push
+          fi
