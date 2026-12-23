@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     private lateinit var grid: RecyclerView
-    private lateinit var catGroup: LinearLayout
+    private lateinit var btnCategory: Button
     private lateinit var progress: ProgressBar
     private lateinit var tvEmpty: TextView
     private lateinit var search: EditText
@@ -38,7 +38,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         grid = findViewById(R.id.grid)
-        catGroup = findViewById(R.id.catGroup)
+        btnCategory = findViewById(R.id.btnCategory)
+        btnCategory.setOnClickListener { showCategoryPicker() }
         progress = findViewById(R.id.progress)
         tvEmpty = findViewById(R.id.tvEmpty)
         search = findViewById(R.id.etSearch)
@@ -180,8 +181,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 categories = cats
                 allItems = items
-                buildCategoryChips()
+                computeAdultCategories()
                 applyFilter()
+                // TV / box : place le focus sur la premiere carte pour la telecommande.
+                grid.post { grid.getChildAt(0)?.requestFocus() }
                 if (announce) Toast.makeText(this@MainActivity,
                     "À jour — " + Prefs.host(this@MainActivity), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
@@ -206,36 +209,43 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildCategoryChips() {
-        catGroup.removeAllViews()
+    private fun computeAdultCategories() {
         adultCatIds.clear()
         categories.forEach { cat ->
             if (cat.id.isNotEmpty() && isAdult(cat.name)) adultCatIds.add(cat.id)
-            val chip = Button(this).apply {
-                text = if (cat.id in adultCatIds) "🔒 ${cat.name}" else cat.name
-                isAllCaps = false
-                textSize = 13f
-                minHeight = 0
-                minimumHeight = 0
-                setBackgroundResource(R.drawable.chip_bg)
-                setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.text))
-                val lp = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-                lp.marginEnd = 12
-                layoutParams = lp
-                setOnClickListener {
-                    if (cat.id in adultCatIds && !adultUnlocked) {
-                        askPin { adultUnlocked = true; selectedCat = cat.id; applyFilter() }
-                    } else {
+        }
+        updateCategoryButton()
+    }
+
+    private fun updateCategoryButton() {
+        val cur = categories.firstOrNull { it.id == selectedCat }
+        val label = if (cur == null) "Tous les groupes" else cur.name.trim()
+        btnCategory.text = "Groupe : $label   ▾"
+    }
+
+    /** Selecteur de groupe : un grand bouton ouvre la liste complete (doigt ou telecommande). */
+    private fun showCategoryPicker() {
+        if (categories.isEmpty()) return
+        val labels = categories.map { if (it.id in adultCatIds) "🔒 " + it.name else it.name }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Choisir un groupe")
+            .setItems(labels) { _, which ->
+                val cat = categories[which]
+                if (cat.id in adultCatIds && !adultUnlocked) {
+                    askPin {
+                        adultUnlocked = true
                         selectedCat = cat.id
                         applyFilter()
+                        updateCategoryButton()
                     }
+                } else {
+                    selectedCat = cat.id
+                    applyFilter()
+                    updateCategoryButton()
                 }
             }
-            catGroup.addView(chip)
-        }
+            .setNegativeButton("Annuler", null)
+            .show()
     }
 
     private fun applyFilter() {
