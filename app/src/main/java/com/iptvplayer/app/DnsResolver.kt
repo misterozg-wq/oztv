@@ -11,10 +11,14 @@ import java.util.concurrent.TimeUnit
  * Recupere le serveur (dns_link) a jour de la ligne depuis dns.json,
  * fichier publie automatiquement par GitHub Actions depuis l'API MEGA OTT.
  * dns.json ne contient que des empreintes SHA-256 des identifiants et les DNS.
+ * Deux sources publiques sont essayees : GitHub (raw) puis jsDelivr.
  */
 object DnsResolver {
 
-    private const val URL = "https://raw.githubusercontent.com/misterozg-wq/oztv/main/dns.json"
+    private val SOURCES = listOf(
+        "https://raw.githubusercontent.com/misterozg-wq/oztv/main/dns.json",
+        "https://cdn.jsdelivr.net/gh/misterozg-wq/oztv@main/dns.json"
+    )
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -28,21 +32,36 @@ object DnsResolver {
         return sb.toString()
     }
 
+    private fun normHost(d: String): String? {
+        val h = d.trim().trimEnd('/')
+        if (h.isEmpty()) return null
+        return if (h.startsWith("http://", true) || h.startsWith("https://", true)) h else "http://$h"
+    }
+
+    private fun hostFrom(source: String, key: String): String? {
+        val url = "$source?t=${System.currentTimeMillis()}"
+        return http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) return@use null
+            val body = r.body?.string() ?: return@use null
+            val entry = JSONObject(body).optJSONObject("hosts")?.optJSONObject(key) ?: return@use null
+            normHost(entry.optString("dns"))
+        }
+    }
+
     /** Retourne le dns_link pour ce username, ou null si introuvable / hors-ligne. */
     fun hostFor(username: String): String? {
         val u = username.trim().lowercase()
         if (u.isEmpty()) return null
-        return try {
-            val url = "$URL?t=${System.currentTimeMillis()}"
-            http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (!r.isSuccessful) return null
-                val body = r.body?.string() ?: return null
-                val entry = JSONObject(body).optJSONObject("hosts")?.optJSONObject(sha256(u)) ?: return null
-                entry.optString("dns").ifBlank { null }
+        val key = sha256(u)
+        for (source in SOURCES) {
+            val h = try {
+                hostFrom(source, key)
+            } catch (e: Exception) {
+                null
             }
-        } catch (e: Exception) {
-            null
+            if (h != null) return h
         }
+        return null
     }
 
     /** Met a jour le serveur enregistre pour l'utilisateur courant, si dns.json en donne un. */
