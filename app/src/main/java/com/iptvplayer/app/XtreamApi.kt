@@ -63,8 +63,15 @@ class XtreamApi(private val c: Context) {
             val o = arr.getJSONObject(i)
             val id = o.optString("stream_id")
             val url = "${Prefs.host(c)}/live/${Prefs.user(c)}/${Prefs.pass(c)}/$id.ts"
+            // Formats de secours : certains serveurs Xtream refusent le .ts et/ou le prefixe /live/.
+            val alts = listOf(
+                "${Prefs.host(c)}/live/${Prefs.user(c)}/${Prefs.pass(c)}/$id.m3u8",
+                "${Prefs.host(c)}/${Prefs.user(c)}/${Prefs.pass(c)}/$id",
+                "${Prefs.host(c)}/${Prefs.user(c)}/${Prefs.pass(c)}/$id.ts",
+                "${Prefs.host(c)}/live/${Prefs.user(c)}/${Prefs.pass(c)}/$id"
+            ).filter { it != url }
             out.add(Item(id, o.optString("name"), o.optString("stream_icon").ifBlank { null },
-                Kind.LIVE, o.optString("category_id"), streamUrl = url))
+                Kind.LIVE, o.optString("category_id"), streamUrl = url, altUrls = alts))
         }
         return out
     }
