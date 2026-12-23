@@ -84,6 +84,9 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.btnSettings).setOnClickListener { changePinDialog() }
 
+        // Bouton Mise a jour : relit dns.json (serveur a jour) puis recharge les listes.
+        findViewById<ImageButton>(R.id.btnRefresh).setOnClickListener { refreshNow() }
+
         switchTab(Kind.LIVE)
     }
 
@@ -158,17 +161,29 @@ class MainActivity : AppCompatActivity() {
         loadCurrent()
     }
 
-    private fun loadCurrent() {
+    /** Bouton Mise a jour : relit dns.json puis recharge les listes avec le serveur a jour. */
+    private fun refreshNow() {
+        Toast.makeText(this, "Mise à jour…", Toast.LENGTH_SHORT).show()
+        loadCurrent(true)
+    }
+
+    private fun loadCurrent(announce: Boolean = false) {
         progress.visibility = View.VISIBLE
         tvEmpty.visibility = View.GONE
         adapter.submit(emptyList())
         lifecycleScope.launch {
             try {
-                val (cats, items) = withContext(Dispatchers.IO) { fetch() }
+                val (cats, items) = withContext(Dispatchers.IO) {
+                    // A chaque chargement (et au demarrage) : relit dns.json pour prendre le DNS a jour.
+                    if (isXtream) DnsResolver.refreshHost(this@MainActivity)
+                    fetch()
+                }
                 categories = cats
                 allItems = items
                 buildCategoryChips()
                 applyFilter()
+                if (announce) Toast.makeText(this@MainActivity,
+                    "À jour — " + Prefs.host(this@MainActivity), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 tvEmpty.text = "Erreur : ${e.message}"
                 tvEmpty.visibility = View.VISIBLE
