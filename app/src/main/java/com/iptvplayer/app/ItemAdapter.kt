@@ -42,6 +42,11 @@ class ItemAdapter(
             v.isFocusable = true
             v.isFocusableInTouchMode = false
             v.setOnClickListener { onClick(items[bindingAdapterPosition]) }
+            // TV / box : la carte grossit legerement quand elle a le focus telecommande.
+            v.setOnFocusChangeListener { view, focused ->
+                view.animate().scaleX(if (focused) 1.06f else 1f).scaleY(if (focused) 1.06f else 1f)
+                    .setDuration(120).start()
+            }
         }
 
         fun bind(item: Item) {
