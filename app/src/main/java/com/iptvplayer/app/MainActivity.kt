@@ -21,6 +21,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmpty: TextView
     private lateinit var search: EditText
 
+    // Mode TV / box (grand ecran) : barre laterale facon IBO.
+    private var isWide = false
+    private lateinit var sidePanel: LinearLayout
+    private lateinit var sideCats: LinearLayout
+    private lateinit var sideLive: Button
+    private lateinit var sideMovies: Button
+    private lateinit var sideSeries: Button
+    private lateinit var tabRow: View
+    private lateinit var catButtonRow: View
+    private lateinit var tabLive: Button
+    private lateinit var tabMovies: Button
+    private lateinit var tabSeries: Button
+    private val sideButtons = ArrayList<Button>()
+
     private val adapter = ItemAdapter { onItemClick(it) }
     private var current = Kind.LIVE
     private var categories: List<Category> = emptyList()
@@ -44,16 +58,37 @@ class MainActivity : AppCompatActivity() {
         tvEmpty = findViewById(R.id.tvEmpty)
         search = findViewById(R.id.etSearch)
 
+        isWide = resources.configuration.screenWidthDp >= 600
+        sidePanel = findViewById(R.id.sidePanel)
+        sideCats = findViewById(R.id.sideCats)
+        sideLive = findViewById(R.id.sideLive)
+        sideMovies = findViewById(R.id.sideMovies)
+        sideSeries = findViewById(R.id.sideSeries)
+        tabRow = findViewById(R.id.tabRow)
+        catButtonRow = findViewById(R.id.catButtonRow)
+
         grid.layoutManager = GridLayoutManager(this, spanForScreen())
         grid.adapter = adapter
 
-        val tabLive = findViewById<Button>(R.id.tabLive)
-        val tabMovies = findViewById<Button>(R.id.tabMovies)
-        val tabSeries = findViewById<Button>(R.id.tabSeries)
+        tabLive = findViewById(R.id.tabLive)
+        tabMovies = findViewById(R.id.tabMovies)
+        tabSeries = findViewById(R.id.tabSeries)
+
+        if (isWide) {
+            // TV / box : barre laterale (sections + groupes), on masque les onglets et le bouton Groupe du haut.
+            sidePanel.visibility = View.VISIBLE
+            tabRow.visibility = View.GONE
+            catButtonRow.visibility = View.GONE
+            sideLive.setOnClickListener { switchTab(Kind.LIVE) }
+            sideMovies.setOnClickListener { switchTab(Kind.VOD) }
+            sideSeries.setOnClickListener { switchTab(Kind.SERIES) }
+        }
 
         if (!isXtream) {
             tabMovies.visibility = View.GONE
             tabSeries.visibility = View.GONE
+            sideMovies.visibility = View.GONE
+            sideSeries.visibility = View.GONE
         }
 
         tabLive.setOnClickListener { switchTab(Kind.LIVE) }
@@ -159,7 +194,22 @@ class MainActivity : AppCompatActivity() {
         current = kind
         selectedCat = ""
         search.setText("")
+        updateSectionStyles()
         loadCurrent()
+    }
+
+    /** Met en evidence l'onglet / le bouton lateral de la section active. */
+    private fun updateSectionStyles() {
+        val active = R.drawable.tab_active_bg
+        val normal = R.drawable.chip_bg
+        tabLive.setBackgroundResource(if (current == Kind.LIVE) active else normal)
+        tabMovies.setBackgroundResource(if (current == Kind.VOD) active else normal)
+        tabSeries.setBackgroundResource(if (current == Kind.SERIES) active else normal)
+        if (isWide) {
+            sideLive.setBackgroundResource(if (current == Kind.LIVE) active else normal)
+            sideMovies.setBackgroundResource(if (current == Kind.VOD) active else normal)
+            sideSeries.setBackgroundResource(if (current == Kind.SERIES) active else normal)
+        }
     }
 
     /** Bouton Mise a jour : relit dns.json puis recharge les listes avec le serveur a jour. */
@@ -215,6 +265,7 @@ class MainActivity : AppCompatActivity() {
             if (cat.id.isNotEmpty() && isAdult(cat.name)) adultCatIds.add(cat.id)
         }
         updateCategoryButton()
+        rebuildSideCats()
     }
 
     private fun updateCategoryButton() {
@@ -229,23 +280,61 @@ class MainActivity : AppCompatActivity() {
         val labels = categories.map { if (it.id in adultCatIds) "🔒 " + it.name else it.name }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Choisir un groupe")
-            .setItems(labels) { _, which ->
-                val cat = categories[which]
-                if (cat.id in adultCatIds && !adultUnlocked) {
-                    askPin {
-                        adultUnlocked = true
-                        selectedCat = cat.id
-                        applyFilter()
-                        updateCategoryButton()
-                    }
-                } else {
-                    selectedCat = cat.id
-                    applyFilter()
-                    updateCategoryButton()
-                }
-            }
+            .setItems(labels) { _, which -> selectCategory(categories[which]) }
             .setNegativeButton("Annuler", null)
             .show()
+    }
+
+    /** TV / box : la liste des groupes dans la barre laterale (un appui = filtre). */
+    private fun rebuildSideCats() {
+        if (!isWide) return
+        sideCats.removeAllViews()
+        sideButtons.clear()
+        val rowH = (46 * resources.displayMetrics.density).toInt()
+        categories.forEach { cat ->
+            val b = Button(this).apply {
+                text = if (cat.id in adultCatIds) "🔒 ${cat.name}" else cat.name
+                isAllCaps = false
+                textSize = 14f
+                gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                setPadding(28, 0, 20, 0)
+                minHeight = 0
+                minimumHeight = 0
+                setBackgroundResource(R.drawable.chip_bg)
+                setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.text))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rowH)
+                setOnClickListener { selectCategory(cat) }
+            }
+            sideButtons.add(b)
+            sideCats.addView(b)
+        }
+        updateSideMarks()
+    }
+
+    private fun selectCategory(cat: Category) {
+        if (cat.id in adultCatIds && !adultUnlocked) {
+            askPin {
+                adultUnlocked = true
+                selectedCat = cat.id
+                applyFilter()
+                updateCategoryButton()
+                updateSideMarks()
+            }
+        } else {
+            selectedCat = cat.id
+            applyFilter()
+            updateCategoryButton()
+            updateSideMarks()
+        }
+    }
+
+    private fun updateSideMarks() {
+        if (!isWide) return
+        for (i in sideButtons.indices) {
+            val cat = categories.getOrNull(i) ?: break
+            val base = if (cat.id in adultCatIds) "🔒 " + cat.name else cat.name
+            sideButtons[i].text = if (cat.id == selectedCat) "▶ " + base else base
+        }
     }
 
     private fun applyFilter() {
