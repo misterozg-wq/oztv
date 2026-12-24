@@ -49,6 +49,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (resources.configuration.screenWidthDp >= 600) {
+            // TV / box : format paysage.
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
         setContentView(R.layout.activity_main)
 
         grid = findViewById(R.id.grid)
@@ -236,7 +240,7 @@ class MainActivity : AppCompatActivity() {
                 // TV / box : place le focus sur la premiere carte pour la telecommande.
                 grid.post { grid.getChildAt(0)?.requestFocus() }
                 if (announce) Toast.makeText(this@MainActivity,
-                    "À jour — " + Prefs.host(this@MainActivity), Toast.LENGTH_SHORT).show()
+                    "À jour ✓", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 tvEmpty.text = "Erreur : ${e.message}"
                 tvEmpty.visibility = View.VISIBLE
