@@ -30,8 +30,6 @@ class LoginActivity : AppCompatActivity() {
         val spinner = findViewById<Spinner>(R.id.spType)
         val xtreamBox = findViewById<View>(R.id.boxXtream)
         val m3uBox = findViewById<View>(R.id.boxM3u)
-        val host = findViewById<EditText>(R.id.etHost)
-        if (host.text.isBlank()) host.setText(Prefs.DEFAULT_HOST)
         val user = findViewById<EditText>(R.id.etUser)
         val pass = findViewById<EditText>(R.id.etPass)
         val m3u = findViewById<EditText>(R.id.etM3u)
@@ -55,12 +53,12 @@ class LoginActivity : AppCompatActivity() {
             val xtream = spinner.selectedItemPosition == 0
 
             if (xtream) {
-                var h = host.text.toString().trim()
-                if (h.isEmpty() || user.text.isEmpty() || pass.text.isEmpty()) {
-                    showError(error, "Remplissez le serveur, l'utilisateur et le mot de passe.")
+                if (user.text.isEmpty() || pass.text.isEmpty()) {
+                    showError(error, "Remplissez l'utilisateur et le mot de passe.")
                     return@setOnClickListener
                 }
-                if (!h.startsWith("http", true)) h = "http://$h"
+                // Le serveur (DNS) n'est jamais saisi ni affiche : il vient de dns.json.
+                val h = Prefs.host(this).ifBlank { Prefs.DEFAULT_HOST }
                 Prefs.save(this, Prefs.TYPE_XTREAM, h, user.text.toString(),
                     pass.text.toString(), "")
                 verifyAndEnter(progress, btn, error)
