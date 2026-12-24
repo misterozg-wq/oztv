@@ -37,7 +37,8 @@ class XtreamApi(private val c: Context) {
             }
         }
     } catch (e: Exception) {
-        "Connexion impossible : ${e.message}"
+        // Message neutre : ne pas afficher l'adresse du serveur (DNS) a l'ecran.
+        "Connexion impossible — vérifiez votre connexion Internet"
     }
 
     fun liveCategories() = categories("get_live_categories")
