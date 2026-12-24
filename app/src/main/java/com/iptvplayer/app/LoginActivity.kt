@@ -14,6 +14,10 @@ class LoginActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (resources.configuration.screenWidthDp >= 600) {
+            // TV / box : format paysage.
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
 
         if (Prefs.isLoggedIn(this)) {
             startActivity(Intent(this, MainActivity::class.java))
