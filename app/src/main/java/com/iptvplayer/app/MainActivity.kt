@@ -194,6 +194,10 @@ class MainActivity : AppCompatActivity() {
         return (dp / 105).coerceIn(3, 8)
     }
 
+    /** Retire l'adresse du serveur des messages d'erreur affiches. */
+    private fun sansHost(s: String?): String =
+        (s ?: "").replace(Prefs.host(this), "serveur").replace(Prefs.DEFAULT_HOST, "serveur")
+
     private fun switchTab(kind: Kind) {
         current = kind
         selectedCat = ""
@@ -242,7 +246,7 @@ class MainActivity : AppCompatActivity() {
                 if (announce) Toast.makeText(this@MainActivity,
                     "À jour ✓", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                tvEmpty.text = "Erreur : ${e.message}"
+                tvEmpty.text = "Erreur : " + sansHost(e.message)
                 tvEmpty.visibility = View.VISIBLE
             } finally {
                 progress.visibility = View.GONE
