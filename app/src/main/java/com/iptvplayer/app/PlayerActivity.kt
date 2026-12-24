@@ -104,10 +104,13 @@ class PlayerActivity : AppCompatActivity() {
                     return
                 }
                 val c = error.cause
-                val detail = when (c) {
+                val rawDetail = when (c) {
                     is HttpDataSource.InvalidResponseCodeException -> "HTTP ${c.responseCode}"
                     else -> c?.message ?: error.errorCodeName
                 }
+                // Ne pas afficher l'adresse du serveur (DNS) dans le message.
+                val detail = rawDetail.replace(Prefs.host(this@PlayerActivity), "serveur")
+                    .replace(Prefs.DEFAULT_HOST, "serveur")
                 Toast.makeText(this@PlayerActivity,
                     "Lecture impossible : ${error.errorCodeName} ($detail)", Toast.LENGTH_LONG).show()
             }
